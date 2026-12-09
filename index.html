@@ -552,7 +552,7 @@
   const soreText = r => [str(r.s), str(r.g) && "G" + r.g, "sore"].filter(Boolean).join(" ");   // coccyx G2 sore
   const aidText = a => (str(a.s) ? str(a.s) + " " : "") + a.t;
   // 식이: 기본형 하나 + 치료식(여러 개, 안 고르면 일반) + 직접 입력
-  const DIET_BASE = ["RD","SD","LD","SOW","NPO","자가식"];
+  const DIET_BASE = ["RD","SD","LD","SOW","NPO","자가식","관급식"];
   const DIET_MOD = ["당뇨","통풍","저염","장염","소아","pp","신부전"];
   const DIET_MOD_LABEL = { 신부전:"만성신부전" };
   const dietMods = o => str(o.dietm) ? str(o.dietm).split(",").filter(x => DIET_MOD.includes(x)) : [];
@@ -1369,7 +1369,7 @@
         ${inp("bed", "병실", 'class="bed"')}
         ${inp("name", "이름", 'class="nm"')}
         <div class="row3">${inp("age", "나이", 'inputmode="numeric"')}
-          <span class="seg"><button data-set="sex" data-v="M" class="${o.sex === "M" ? "on" : ""}">M</button><button data-set="sex" data-v="F" class="${o.sex === "F" ? "on" : ""}">F</button></span>
+          <span class="seg"><button data-set="sex" data-v="M" class="${o.sex === "M" ? "on" : ""}" tabindex="-1">M</button><button data-set="sex" data-v="F" class="${o.sex === "F" ? "on" : ""}" tabindex="-1">F</button></span>
           <select id="f-dept" data-f="dept" class="dsel"><option value="">과</option>${DEPTS.map(([c, k]) => `<option value="${c}"${o.dept === c ? " selected" : ""}>${c} ${k}</option>`).join("")}</select>
           ${inp("dno", "", 'inputmode="numeric" class="dno" title="몇 과 (예: 3 → OS3)"')}</div>
       </div>
@@ -1482,6 +1482,7 @@
   $("#edCard").addEventListener("change", e => {
     const t = e.target, o0 = cur();
     if (t.dataset.f === "dept"){ o0.dept = t.value; rerenderEd(); return; }
+    if (t.dataset.f === "age" && +str(t.value) >= 75 && !o0.fall){ o0.fall = 1; setTimeout(() => rerenderEd(), 0); return; }   // 75세 이상 → 낙상 고위험 자동
     // 칸을 벗어나면 입력칸도 9/1 형태로 정리
     if (DATE_FIELDS.includes(t.dataset.f) && parseMD(t.value)){ t.value = o0[t.dataset.f] = fmtMD(t.value); refreshOut(); }
     if (t.dataset.f === "optime"){ const m = t.value.trim().match(/^(\d{1,2})[:.]?(\d{2})$/); if (m) t.value = o0.optime = `${m[1]}:${m[2]}`; }   // 1330 → 13:30
