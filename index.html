@@ -1023,7 +1023,7 @@
     const mxb = e.target.closest("[data-mx]");
     if (mxb){ const r = o.medx[+mxb.dataset.mx]; r.v = (+r.v % 3) + 1; renderSheet(); return; }   // 경구→주사→기타
     if (e.target.closest("[data-pca]")){ o.pcas = o.pcas === "clamp" ? "open" : "clamp"; renderSheet(); return; }   // PCA open ↔ clamp
-    if (e.target.closest("[data-pat]")){ const ty = patType(o); o.pat = !ty ? "norspan" : ty === "norspan" ? "fentanyl" : ""; renderSheet(); return; }   // norspan → fentanyl → 끔
+    if (e.target.closest("[data-pat]")){ const ty = patType(o); o.pat = !ty ? "norspan" : ty === "norspan" ? "fentanyl" : ""; if (o.pat) o.painr = 1; renderSheet(); return; }   // norspan → fentanyl → 끔
     if (e.target.closest("[data-o2]")){
       const v = str(o.o2);
       if (!v){ o.o2 = "2L"; renderSheet(); }
@@ -1509,9 +1509,9 @@
     const ab = t.closest("[data-aid]");
     if (ab){ aidToggle(o, ab.dataset.aid); rerenderEd(); return; }
     const pct = t.closest("[data-pcat]");
-    if (pct){ const v = +pct.dataset.pcat; o.pca = +o.pca === v ? 0 : v; if (!o.pca) o.pcas = ""; rerenderEd(); return; }
+    if (pct){ const v = +pct.dataset.pcat; o.pca = +o.pca === v ? 0 : v; if (!o.pca) o.pcas = ""; else o.painr = 1; rerenderEd(); return; }   // PCA·패치 → 통증 자동
     const ptt = t.closest("[data-patt]");
-    if (ptt){ o.pat = patType(o) === ptt.dataset.patt ? "" : ptt.dataset.patt; syncAutoTodo(o, "patch", patchTodoText(o)); rerenderEd(o.pat && !str(o.patd) ? "f-patd" : null); return; }
+    if (ptt){ o.pat = patType(o) === ptt.dataset.patt ? "" : ptt.dataset.patt; if (o.pat) o.painr = 1; syncAutoTodo(o, "patch", patchTodoText(o)); rerenderEd(o.pat && !str(o.patd) ? "f-patd" : null); return; }
     const pmb = t.closest("[data-pmh]");
     if (pmb){ togglePmh(o, pmb.dataset.pmh); rerenderEd(); return; }
     const pmp = t.closest("[data-pmhpick]");
