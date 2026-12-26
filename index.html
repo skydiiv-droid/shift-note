@@ -317,6 +317,16 @@
   .mgrp{margin-top:6px}
   .mzone.sub{margin-top:4px; padding:6px; background:#f8fafc; border-radius:8px}
   .medmenu input{font:inherit; font-size:14px; width:11em}
+  #parsein{width:100%; font:inherit; font-size:13px}
+  .prow{display:flex; gap:6px; margin:4px 0}
+  .pflist{display:flex; flex-direction:column; gap:2px; margin:4px 0; max-height:22em; overflow:auto; border:1px solid #e2e8f0; border-radius:8px; padding:4px 6px}
+  .pf{display:flex; align-items:center; gap:6px; font-size:13px; padding:2px 0}
+  .pf .pg{font-size:11px; color:#64748b; min-width:3.6em}
+  .pf input{flex:0 0 auto; width:auto; min-width:0; margin:0}
+  .pf span{flex:0 0 auto; text-align:left}
+  .pf span:last-child{flex:1 1 auto; min-width:0}
+  #parsein{max-height:12em; overflow:auto}
+  .pf.pfx span:last-child{color:#94a3b8}
   .addbtn.sm{font-size:12px; padding:3px 8px; margin:0}
   .medin{width:7em; font-size:14px}
   button.today{font:inherit; font-size:11px; border:1px solid #cbd5e1; background:#fff; color:#475569; border-radius:6px; padding:2px 6px; cursor:pointer; white-space:nowrap}
@@ -693,7 +703,7 @@
   let count = DEFAULT_COUNT;
   let P = Array.from({ length:count }, () => ({}));
   let W = [];   // 병동 공통 할 일 [{t, c}] — 환자와 무관한 업무
-  let edIdx = 0, pvOn = false, edLinePick = false, edChartOpen = false, edMedGrp = -1;
+  let edIdx = 0, pvOn = false, edLinePick = false, edChartOpen = false, edMedGrp = -1, edParseOpen = false, parseText = "", parseF = null;
 
   const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const str = v => (v == null ? "" : String(v)).trim();
@@ -1284,6 +1294,14 @@
       if (e.key === "Enter"){ e.preventDefault(); finish(); } else if (e.key === "Escape"){ inp.value = ""; finish(); } });
     inp.addEventListener("blur", finish);
   }
+  function parseHTML(){
+    if (!edParseOpen) return `<button class="addbtn" data-parseopen="1">간호기록 붙여넣기 → 자동 입력</button>`;
+    const list = parseF ? (parseF.length ? `<div class="pflist">${parseF.map((f, i) => `<label class="pf${f.group === "못 읽음" ? " pfx" : ""}"><input type="checkbox" data-pf="${i}"${f.on ? " checked" : ""}><span class="pg">${esc(f.group)}</span><span>${esc(f.label)}</span></label>`).join("")}</div>
+        <div class="ed-help">체크한 것만 들어가요 · '못 읽음'은 체크하면 증상 직접 입력으로 들어가요</div>
+        <button class="addbtn" data-papply="1">선택한 ${parseF.filter(f => f.on).length}개 적용</button>` : `<div class="ed-help">읽을 수 있는 키워드가 없어요</div>`) : "";
+    return `<textarea id="parsein" rows="4" placeholder="간호기록을 붙여넣으세요 (내 기록·다른 간호사 기록 모두, 키워드만 읽어요)">${esc(parseText)}</textarea>
+      <div class="prow"><button class="addbtn sm" data-parse="1">읽기</button><button class="addbtn sm" data-parseclose="1">닫기</button></div>${list}`;
+  }
   function togglePmh(o, x, onOnly){
     const l = pmhList(o);
     o.pmh = PMH_KEYS.filter(y => y === x ? (onOnly || !l.includes(x)) : l.includes(y)).join(",");
@@ -1373,6 +1391,7 @@
           <select id="f-dept" data-f="dept" class="dsel"><option value="">과</option>${DEPTS.map(([c, k]) => `<option value="${c}"${o.dept === c ? " selected" : ""}>${c} ${k}</option>`).join("")}</select>
           ${inp("dno", "", 'inputmode="numeric" class="dno" title="몇 과 (예: 3 → OS3)"')}</div>
       </div>
+      <div class="sec"><div class="k">기록</div><div class="v">${parseHTML()}</div></div>
       <div class="sec"><div class="k">진단</div><div class="v">${ta("dx", "Dx / C.C.")}
         <div class="chips">${PMH_QUICK.concat(pmhList(o).filter(x => !PMH_QUICK.includes(x))).map(x => `<span class="chip${pmhList(o).includes(x) ? " on" : ""}" data-pmh="${esc(x)}">${esc(x)}</span>`).join("")}${pmhCustom(o).map((x, j) => `<span class="chip on" data-pmhx="${j}" title="누르면 삭제">${esc(x)} ×</span>`).join("")}</div>
         <div class="pmhbox"><input id="pmhq" placeholder="과거력 검색 (고혈, thyr, 암 …) · 없으면 Enter로 직접 추가" autocomplete="off" enterkeyhint="done"><div class="pmhdrop" id="pmhdrop" hidden></div></div>
@@ -1453,7 +1472,9 @@
   $("#edCard").addEventListener("input", e => {
     const t = e.target, o = cur();
     if (t.tagName === "TEXTAREA") autoGrow(t);
-    if (t.id === "pmhq"){ renderPmhDrop(t.value); return; }               // 검색만, 데이터는 고를 때
+    if (t.id === "pmhq"){ renderPmhDrop(t.value); return; }
+    if (t.id === "parsein"){ parseText = t.value; return; }               // 붙여넣기 칸은 저장 안 함
+    if (t.dataset.pf != null){ parseF[+t.dataset.pf].on = t.checked; const b = $("#edCard [data-papply]"); if (b) b.textContent = `선택한 ${parseF.filter(f => f.on).length}개 적용`; return; }               // 검색만, 데이터는 고를 때
     if (t.dataset.f){
       const f = t.dataset.f;
       o[f] = t.value;
@@ -1499,6 +1520,12 @@
   });
   $("#edCard").addEventListener("click", e => {
     const o = cur(), t = e.target;
+    if (t.closest("[data-parseopen]")){ edParseOpen = true; rerenderEd("parsein"); return; }
+    if (t.closest("[data-parseclose]")){ edParseOpen = false; parseF = null; parseText = ""; rerenderEd(); return; }
+    if (t.closest("[data-parse]")){ parseF = parseChart(parseText); rerenderEd(); return; }
+    if (t.closest("[data-papply]")){
+      const sel = (parseF || []).filter(f => f.on); sel.forEach(f => f.apply(o));
+      edParseOpen = false; parseF = null; parseText = ""; rerenderEd(); toast(`${sel.length}개 적용했어요`); return; }
     if (t.closest("[data-chartprev]")){ edChartOpen = !edChartOpen; rerenderEd(); return; }
     if (t.closest("[data-chartcopy]")){ copyChart(edIdx); return; }
     const fb = t.closest("[data-tfmt],[data-cfmt],[data-efmt]");
@@ -1899,6 +1926,156 @@
             : /vre|cre|cpe|mrsa|mrab|crab|mrpa|crpa|cdi|c\.?\s*diff|scabies|옴/i.test(iso) ? "접촉주의" : "";
     return `${iso}${t ? " " + t : " 격리"} 적용 중.`;
   }
+  /* ════════════ 간호기록 → 인계장 (붙여넣은 기록에서 키워드만 뽑기) ════════════
+     문장은 버리고 키워드만: O2·라인·증상·주의 등. 결과는 확인 목록으로 보여주고 체크한 것만 적용 */
+  const PARSE_SKIP = /nr'?s rounded|불편감 알리|도움 줌|teaching|q2hr restraint|restraint site skin|SMC intact|position change|back care|side rail|room air/i;
+  const SX_ALIAS = { "N/V":/N\/V|nausea|vomiting|오심|구토/i, "H/A":/H\/A|headache|두통/i, cough:/cough/i, sputum:/sputum|가래/i,
+    dizziness:/dizz|어지/i, dyspnea:/dyspnea|SOB\b|호흡곤란/i, "g/o":/g\/o|gas out|flatus/i,
+    "abdomen distension":/abdomen distension|abd(?:ominal)? distension|복부\s*팽만/i, "G/W":/G\/W|general weakness/i };
+  const SITE_SX = ["swelling","numbness","tingling","LOM","oozing","rash","pruritus","wound discharge","bleeding","motor weakness"];
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+  const sxRe = x => SX_ALIAS[x] || new RegExp("(^|[^a-z])" + reEsc(x) + "($|[^a-z])", "i");
+  // 상태: 없음 / mild / 있음
+  const segState = s => /none|\(-\)|없음|\bno\b|not seen|negative|denied|않음|부인/i.test(s) ? "n" : /mild|slight|약간|경미/i.test(s) ? "m" : "y";
+  // 쉼표로 나눈 구절 중 키워드가 든 구절로 판단 (오심 호소함, 구토 없음 → 오심은 있음)
+  const clauseState = (s, re) => segState(s.split(/[,，]/).find(c => re.test(c)) || s);
+  // 키워드 앞 글자 = 부위 (짧을 때만)
+  function siteBefore(s, re){
+    const m = s.match(re); if (!m) return "";
+    const b = s.slice(0, m.index).replace(/^[-\s•·]+/, "").replace(/[,:;]+$/, "").trim();
+    return b && b.length <= 30 && !/[.]/.test(b) ? b : "";
+  }
+  function parseChart(raw){
+    const F = [];
+    const add = (group, label, apply, on = true) => F.push({ group, label, apply, on });
+    const text = String(raw || "").replace(/\r/g, "").replace(/abd\.\s*/gi, "abdomen ");
+    const segs = text.split(/\n|(?<=\.)\s+/).map(x => x.trim()).filter(Boolean);
+    const seen = new Set(), once = (k, f) => { if (!seen.has(k)){ seen.add(k); f(); } };
+    segs.forEach(s => {
+      let hit = false; const H = () => { hit = true; };
+      // ── 산소·모니터·V/S ──
+      const o2m = /O2|n-?p\b|nasal|\bNC\b|HFNC|mask|venturi/i.test(s) && s.match(/(\d+(?:\.\d+)?)\s*(?:L|ℓ|lpm)\b/i);
+      if (o2m){ H(); const dev = /HFNC/i.test(s) ? "HFNC " : /mask|venturi/i.test(s) ? "mask " : "";
+        const v = dev + o2m[1] + "L"; once("o2", () => add("상태", "O2 " + v, o => o.o2 = v)); }
+      if (/monitor/i.test(s) && /EKG|ECG|SpO2|sat/i.test(s)){ H(); once("m", () => add("체크", "모니터링(M)", o => o.m = 1)); }
+      const vs = s.match(/V\/?S\s*:?\s*(\d{2,3})\/(\d{2,3})\s*-\s*(\d{2,3})\s*-\s*(\d{1,2})\s*-\s*(\d{2}(?:\.\d)?)/i);
+      if (vs){ H(); once("vs", () => add("체크", `V/S ${vs[1]}/${vs[2]}-${vs[3]}-${vs[4]}-${vs[5]}`, o => { o.vs1 = vs[1]; o.vs2 = vs[2]; o.vhr = vs[3]; o.vrr = vs[4]; o.vbt = vs[5]; })); }
+      const sp = s.match(/(?:SpO2|sat)\s*:?\s*(\d{2,3})\s*%/i);
+      if (sp){ H(); once("sp", () => add("체크", "SpO2 " + sp[1] + "%", o => { o.vsp = sp[1]; o.s = 1; })); }
+      // ── 의식·운동 ──
+      const ms = s.match(/(?:M\/S|mental(?:\s*status)?|의식)\s*:?\s*(n-alert|alert|drowsy|confused|stupor|semi-?coma|coma)/i);
+      if (ms){ H(); const v = ms[1].toLowerCase().replace("semi-coma", "semicoma"); once("ms", () => add("증상", "M/S " + v, o => o.ms = v)); }
+      const mp = s.match(/\b(Lt|Rt|both)\s+(arm,?\s*leg|arm|leg)\s+M\/P\s*G\s*(\d)/i);
+      if (mp){ H(); const side = /both/i.test(mp[1]) ? "Both" : mp[1][0].toUpperCase() + mp[1].slice(1).toLowerCase();
+        const limb = /arm.*leg/i.test(mp[2]) ? "al" : mp[2].toLowerCase();
+        once("mp", () => add("증상", `M/P ${side} ${mp[2]} G${mp[3]}`, o => { o.nss = side; o.mpl = limb; o.mpg = mp[3]; })); }
+      // ── 라인·튜브·배액 ──
+      if (/foley/i.test(s)){ H(); const fr = (s.match(/(\d+)\s*fr/i) || [])[1] || "", way = (s.match(/(\d)\s*-?\s*way/i) || [])[1] || "";
+        once("foley", () => add("라인", ["Foley", fr && fr + "fr", way && way + "way"].filter(Boolean).join(" "), o => addLine(o, "Foley", { fr, way }))); }
+      if (/L-?tube|levin|NG\s*tube/i.test(s)){ H(); const fr = (s.match(/(\d+)\s*fr/i) || [])[1] || "", cm = (s.match(/(\d+)\s*cm/i) || [])[1] || "";
+        once("ltube", () => add("라인", ["L-tube", fr && fr + "fr", cm && cm + "cm"].filter(Boolean).join(" "), o => addLine(o, "L-tube", { fr, cm }))); }
+      [["PICC",/PICC/i],["C-line",/C-?line|central line|\bCVC\b/i],["A-line",/A-?line|arterial line/i],["chemoport",/chemo-?port/i],["AVF",/\bAVF\b/i]].forEach(([t, re]) => {
+        if (!re.test(s)) return; H(); const sd = (s.match(/\b(Rt|Lt)\b/i) || [])[1] || ""; const sdv = sd && sd[0].toUpperCase() + sd.slice(1).toLowerCase();
+        once("ln" + t, () => add("라인", [sdv, t].filter(Boolean).join(" "), o => addLine(o, t, { sd: sdv })));
+      });
+      [["Hemovac",/H-?VAC|hemovac/i],["JP",/\bJP\b/],["PCD",/\bPCD\b/i],["chest tube",/chest tube/i]].forEach(([t, re]) => {
+        if (!re.test(s)) return; H(); const site = siteBefore(s, re);
+        once("ln" + t, () => add("라인", [site, t].filter(Boolean).join(" "), o => addLine(o, t, { s: site })));
+      });
+      // ── 수액·통증 조절 ──
+      if (/TPN/i.test(s)){ H(); once("tpn", () => add("약", "수액 TPN", o => addFl(o, "TPN"))); }
+      else if (/수액|fluid|hydration/i.test(s)){ H(); once("fl", () => add("약", "수액 Fluid", o => addFl(o, "Fluid"))); }
+      if (/IV\s*acting|saline lock|heparin lock/i.test(s)){ H(); once("act", () => add("약", "수액 acting", o => addFl(o, "acting"))); }
+      const pca = s.match(/\b(iv|epi(?:dural)?)\s*PCA/i);
+      if (pca){ H(); const v = /epi/i.test(pca[1]) ? 2 : 1, cl = /clamp/i.test(s);
+        once("pca", () => add("수술", `${v === 2 ? "epi" : "iv"} PCA${cl ? " clamp" : ""}`, o => { o.pca = v; o.pcas = cl ? "clamp" : "open"; o.painr = 1; })); }
+      if (/norspan/i.test(s)){ H(); once("pat", () => add("수술", "norspan patch", o => { o.pat = "norspan"; o.painr = 1; })); }
+      else if (/fentanyl|durogesic|펜타닐/i.test(s) && /patch|패치/i.test(s)){ H(); once("pat", () => add("수술", "fentanyl patch", o => { o.pat = "fentanyl"; o.painr = 1; })); }
+      // ── 수술 부위·상처 ──
+      if (/OP site/i.test(s) && /dx|dressing/i.test(s)){ H(); const site = siteBefore(s, /OP site/i), port = (s.match(/(\d)\s*port/i) || [])[1];
+        once("op", () => add("수술", `수술 부위 ${site || ""} dressing 유${port ? " " + port + "port" : ""}`.replace(/\s+/g, " "), o => { if (site) o.opsite = site; o.opdx = "y"; if (port) o.port = port + "port"; })); }
+      const isSore = /\bsore\b|욕창|pressure (?:injury|ulcer)/i.test(s) && !/none|없음|sore throat/i.test(s);
+      if (isSore){ H(); const g = (s.match(/(?:G|grade|stage)\s*(\d)/i) || [])[1] || "";
+        const site = s.replace(/(?:G|grade|stage)\s*\d/ig, "").replace(/\bsore\b|욕창|pressure (?:injury|ulcer)|site|dx|kept|state|ck|\./ig, " ").replace(/\s+/g, " ").trim();
+        if (site.length <= 30) add("주의", `욕창 ${site}${g ? " G" + g : ""}`, o => { o.sore = 1; o.sores = (o.sores || []).filter(r => str(r.s)); if (!o.sores.some(r => r.s === site)) o.sores.push({ s:site, g }); }); }
+      if (!isSore && !/OP site/i.test(s) && /site dx kept|dressing/i.test(s)){ H(); const site = siteBefore(s, /site dx kept|dressing/i);
+        if (site) add("보조기", "dressing " + site, o => { o.dr = (o.dr || []).filter(r => str(r.s)); if (!o.dr.some(r => r.s === site)) o.dr.push({ s:site }); }); }
+      // ── 보조기 ──
+      AIDS.forEach(a => {
+        const re = new RegExp("(^|[^a-z])" + reEsc(a) + "s?($|[^a-z])", "i"); if (!re.test(s)) return;
+        if (a === "cast" && /cast shoes/i.test(s)) return; H();
+        const site = ["AES","IPC","elevation","ice bag","air matt"].includes(a) ? "" : siteBefore(s, re);
+        once("aid" + a, () => add("보조기", [site, a].filter(Boolean).join(" "), o => addAid(o, a, site)));
+      });
+      // ── 증상 ──
+      const st = segState(s);
+      if (/\bIV\b/.test(s) && !/IV\s*acting|PCA/i.test(s)){ H(); const sd = (s.match(/\b(Rt|Lt)\b/i) || [])[1] || "";
+        const sdv = sd && sd[0].toUpperCase() + sd.slice(1).toLowerCase(), lb = /hand|arm|wrist|elbow|forearm|손/i.test(s) ? "arm" : /foot|leg|ankle|발/i.test(s) ? "leg" : "";
+        once("iv", () => add("라인", ["IV", sdv, lb].filter(Boolean).join(" "), o => addLine(o, "IV", { sd:sdv, lb }))); }
+      if (/pain/i.test(s) && !/OP site pain|radiating/i.test(s)){ H(); const site = siteBefore(s, /pain/i), nrs = (s.match(/NRS\s*:?\s*(\d+)/i) || [])[1] || "";
+        once("Pain", () => add("증상", `Pain ${st === "n" ? "없음" : (site ? site + " " : "") + (nrs ? "NRS " + nrs : "있음")}`, o => { addSx(o, "Pain", st); if (site) o.psite = site; if (nrs) o.nrs = nrs; })); }
+      if (/OP site pain/i.test(s)) H();
+      if (/edema|부종/i.test(s)){ H(); const site = st === "n" ? "" : siteBefore(s, /(?:pitting\s*)?edema|부종/i), g = (s.match(/G\s*(\d)|\+\s*(\d)/i) || []).slice(1).find(Boolean) || "";
+        once("edema", () => add("증상", `edema ${st === "n" ? "없음" : [site, g && "G" + g].filter(Boolean).join(" ") || "있음"}`, o => { addSx(o, "edema", st); if (site) o.edsite = site; if (g) o.edg = g; })); }
+      if (/hematuria|혈뇨/i.test(s)){ H(); const g = (s.match(/G\s*(\d)/i) || [])[1] || "";
+        once("hema", () => add("증상", `hematuria ${st === "n" ? "없음" : g ? "G" + g : "있음"}`, o => { addSx(o, "hematuria", st); if (g) o.hg = g; })); }
+      SX.filter(x => !["Pain","edema","hematuria"].includes(x)).forEach(x => {
+        if (!sxRe(x).test(s)) return;
+        if (x === "seizure" && /kit|precaution/i.test(s)) return;          // seizure kit prep → SZ(주의)로
+        if (x === "dyspnea" && /O2|room air/i.test(s) && st === "n" && !/dyspnea/i.test(s)) return;
+        H(); const cs = clauseState(s, sxRe(x)), xs = x === "g/o" ? (/well|\(\+\)/i.test(s) ? "y" : cs) : cs;
+        const site = xs !== "n" && SITE_SX.includes(x) ? siteBefore(s, sxRe(x)) : "";
+        once("sx" + x, () => add("증상", `${x} ${xs === "n" ? "없음" : xs === "m" ? "mild" : "있음"}${site ? " (" + site + ")" : ""}`,
+          o => { addSx(o, x, xs); if (site){ o.sxd = o.sxd || {}; o.sxd[x] = site; } }));
+      });
+      // ── 주의 ──
+      const isoT = [["공기",/공기\s*주의|airborne/i],["접촉",/접촉\s*주의|contact precaution/i],["비말",/비말\s*주의|droplet/i],["혈액",/혈액\s*주의/i],["보호",/보호\s*격리|reverse isolation/i]].filter(([, re]) => re.test(s)).map(x => x[0]);
+      const org = s.match(/\b(VRE|CRE|CPE|KPC|MRSA|MRAB|CRAB|CRPA|CDI|C\.?\s*diff|COVID-19|COVID|influenza|flu|TB|scabies)\b/i);
+      if (isoT.length || (org && /격리|isolation|주의|precaution/i.test(s))){ H();
+        once("iso", () => add("주의", `격리 ${isoT.join("·")}${org ? " " + org[1] : ""}`.trim(), o => {
+          const l = isoTypes(o).concat(isoT); o.isot = ISO_T.filter(x => l.includes(x)).join(","); if (org && !str(o.iso)) o.iso = org[1]; })); }
+      if (/낙상|fall/i.test(s) && !/none|없음/i.test(s)){ H(); once("fall", () => add("주의", "낙상", o => o.fall = 1)); }
+      if (/restraint|신체\s*보호대|억제대/i.test(s)){ H();
+        const parts = [...s.matchAll(/\b(Lt|Rt|both)\s*(glove|wrist|ankle)s?/gi)].map(m => [m[2].toLowerCase(), /both/i.test(m[1]) ? "both" : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase()]);
+        const chest = /chest/i.test(s);
+        once("rest", () => add("주의", "신체보호대" + (parts.length || chest ? " " + parts.map(p => p[1] + " " + p[0]).concat(chest ? ["chest"] : []).join(", ") : ""),
+          o => { o.rest = 1; parts.forEach(([pt, sd]) => o["rs" + pt] = sd); if (chest) o.rschest = "1"; })); }
+      const as = s.match(/\b(Rt|Lt|both)\s*arm\s*save/i);
+      if (as){ H(); const v = /both/i.test(as[1]) ? "both" : as[1][0].toUpperCase() + as[1].slice(1).toLowerCase(); once("asv", () => add("주의", v + " arm save", o => o.asv = v)); }
+      if (/seizure (?:kit|precaution)|\bSZ\b/i.test(s)){ H(); once("szp", () => add("주의", "SZ", o => o.szp = 1)); }
+      // ── 식이·거동 ──
+      if (/\bNPO\b|금식/i.test(s)){ H(); once("diet", () => add("상태", "식이 NPO", o => o.dietb = "NPO")); }
+      else if (/\bSOW\b/i.test(s)){ H(); once("diet", () => add("상태", "식이 SOW", o => o.dietb = "SOW")); }
+      if (/\bABR\b/.test(s)){ H(); once("mob", () => add("상태", "거동 ABR", o => o.mob = "ABR")); }
+      else if (/\bBR\b|bed rest/i.test(s)){ H(); once("mob", () => add("상태", "거동 BR", o => o.mob = "BR")); }
+      else if (/W\/C/i.test(s)){ H(); once("mob", () => add("상태", "거동 W/C", o => o.mob = "wc")); }
+      else if (/ambulation/i.test(s) && !/teaching/i.test(s)){ H(); once("mob", () => add("상태", "거동 보행", o => o.mob = "amb")); }
+      if (/bed\s*ridden|와상/i.test(s)){ H(); once("bedr", () => add("상태", "bed ridden", o => o.act = "bed ridden")); }
+      // ── 못 읽은 줄: 증상 직접 입력으로 보낼 수 있게 (기본은 꺼짐) ──
+      if (!hit && !PARSE_SKIP.test(s) && s.length > 2) add("못 읽음", s, o => { o.sxl = (o.sxl || []).filter(r => str(r.t)); o.sxl.push({ t:s.replace(/\s*ck\.?$|\.$/i, "") }); }, false);
+    });
+    return F;
+  }
+  function addSx(o, x, st){
+    const l = sxList(o); if (!l.includes(x)) o.sx = l.concat(x).join(",");
+    o.sxs = o.sxs || {}; o.sxs[x] = st;
+  }
+  function addLine(o, t, f){
+    o.lines = (o.lines || []).filter(l => str(l.t));
+    let l = o.lines.find(x => str(x.t).toLowerCase() === t.toLowerCase());
+    if (!l){ l = { t }; o.lines.push(l); }
+    Object.entries(f).forEach(([k, v]) => { if (v) l[k] = v; });
+  }
+  function addAid(o, a, site){
+    o.aids = o.aids || [];
+    const x = o.aids.find(y => y.t === a);
+    if (!x){ o.aids.push({ t:a, s:site }); aidSort(o.aids); } else if (site && !str(x.s)) x.s = site;
+  }
+  function addFl(o, f){
+    const l = flList(o).filter(x => x !== "none"); if (!l.includes(f)) l.push(f);
+    o.fl = FLUIDS.filter(x => l.includes(x)).join(",");
+  }
+
   function chartFor(o){
     normPatient(o);
     const L = [];
